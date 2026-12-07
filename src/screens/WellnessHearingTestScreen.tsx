@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Image, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowLeft, Check, Ear, Headphones, Info, Waves, X } from 'lucide-react-native';
 import ToneAudio, { type ToneEar } from '../../modules/dapto-tone-audio/src';
 import type { CheckResult } from './WellnessCheckScreen';
+import WellnessConsentSources from '../components/WellnessConsentSources';
 
 const FREQUENCIES = [250, 500, 1000, 2000, 4000, 8000] as const;
 const TONE_MS = 650;
@@ -224,7 +225,8 @@ export default function WellnessHearingTestScreen({ onBack, onComplete }: { onBa
                 <ConfirmRow title="Headphones connected" checked={confirmations.headphones} onPress={() => setConfirmations((x) => ({ ...x, headphones: !x.headphones }))} />
                 <ConfirmRow title="Media volume set to maximum" checked={confirmations.volume} onPress={() => setConfirmations((x) => ({ ...x, volume: !x.volume }))} />
                 <ConfirmRow title="I’m in a quiet place and comfortable to continue" checked={confirmations.quiet} onPress={() => setConfirmations((x) => ({ ...x, quiet: !x.quiet }))} />
-                <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history. It is not a diagnosis.</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history.{Platform.OS !== 'ios' ? ' It is not a diagnosis.' : ''}</Text></TouchableOpacity>
+                <WellnessConsentSources testId="HEARING" />
                 {!ToneAudio.isAvailable ? <Notice tone="info" text="Tone testing needs the Dapto development or store app. Other Wellness activities remain available in Expo Go." /> : null}
                 <TouchableOpacity disabled={!ToneAudio.isAvailable || !confirmations.headphones || !confirmations.volume || !confirmations.quiet || !saveConsent || busyRef.current} onPress={() => void enterTest()} className={`mt-5 rounded-full py-4 ${ToneAudio.isAvailable && confirmations.headphones && confirmations.volume && confirmations.quiet && saveConsent ? 'bg-blue-600' : 'bg-slate-300'}`}><Text className="text-center font-bold text-white">Start Test</Text></TouchableOpacity>
                 {routeError ? <Notice tone="error" text={routeError} /> : null}

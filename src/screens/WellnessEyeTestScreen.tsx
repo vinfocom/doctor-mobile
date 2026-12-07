@@ -3,6 +3,7 @@ import { Alert, BackHandler, Image, Platform, ScrollView, Text, TouchableOpacity
 import Svg, { G, Path } from 'react-native-svg';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Eye, Info } from 'lucide-react-native';
 import type { CheckResult } from './WellnessCheckScreen';
+import WellnessConsentSources from '../components/WellnessConsentSources';
 
 type EyeSide = 'left' | 'right';
 type Direction = 'up' | 'down' | 'left' | 'right';
@@ -293,7 +294,8 @@ export default function WellnessEyeTestScreen({ onBack, onComplete }: { onBack: 
                     <Text className="mt-4 text-lg leading-7 text-slate-700">{instruction.body}</Text>
                     <View className="mt-5 flex-row items-center justify-center gap-2">{INSTRUCTIONS.map((_, index) => <View key={index} className="h-2 rounded-full" style={{ width: index === instructionIndex ? 25 : 8, backgroundColor: index <= instructionIndex ? '#2563eb' : '#dbeafe' }} />)}</View>
                     {instructionIndex === INSTRUCTIONS.length - 1 ? <View className="mt-4 rounded-2xl bg-orange-50 p-4"><Text className="font-semibold text-orange-900">Informal activity only</Text><Text className="mt-1 leading-5 text-orange-900">The phone display and viewing distance are not calibrated. Results are not a visual-acuity score, diagnosis, or replacement for an eye examination.</Text></View> : null}
-                    {instructionIndex === INSTRUCTIONS.length - 1 ? <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history. It is not a diagnosis.</Text></TouchableOpacity> : null}
+                    {instructionIndex === INSTRUCTIONS.length - 1 ? <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history.{Platform.OS !== 'ios' ? ' It is not a diagnosis.' : ''}</Text></TouchableOpacity> : null}
+                    {instructionIndex === INSTRUCTIONS.length - 1 ? <WellnessConsentSources testId="VISION" /> : null}
                     <TouchableOpacity disabled={instructionIndex === INSTRUCTIONS.length - 1 && !saveConsent} onPress={() => { if (instructionIndex < INSTRUCTIONS.length - 1) setInstructionIndex((index) => index + 1); else setPhase('eye-select'); }} className={`mt-5 rounded-full py-4 ${instructionIndex < INSTRUCTIONS.length - 1 || saveConsent ? 'bg-blue-600' : 'bg-slate-300'}`}><Text className="text-center font-bold text-white">{instructionIndex === INSTRUCTIONS.length - 1 ? 'Start eye test' : 'Continue'}</Text></TouchableOpacity>
                 </View>
             </ScrollView>

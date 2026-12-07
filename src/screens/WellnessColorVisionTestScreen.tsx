@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowLeft, Check, Eye, Info, Lightbulb } from 'lucide-react-native';
 import { chooseColorVisionQuestions, colorVisionOptions, COLOR_VISION_PRACTICE, type ColorVisionPlate } from '../lib/colorVisionContent';
 import type { CheckResult } from './WellnessCheckScreen';
+import WellnessConsentSources from '../components/WellnessConsentSources';
 
 type Answer = { plate_id: string; level: 1 | 2 | 3; selected_value: number; correct_value: number; correct: boolean };
 type Page = 'instructions' | 'practice' | 'test' | 'result';
@@ -159,7 +160,8 @@ export default function WellnessColorVisionTestScreen({
                 <Text className="mt-2 text-center text-lg font-bold text-slate-900">Which number do you see?</Text>
                 <View className="mt-4 flex-row flex-wrap justify-between">{practiceOptions.map((value, index) => <TouchableOpacity key={`${value}-${index}`} onPress={() => setPracticeSelection(value)} accessibilityRole="button" accessibilityState={{ selected: practiceSelection === value }} className="mb-3 h-14 w-[48%] items-center justify-center rounded-2xl border-2" style={{ borderColor: practiceSelection === value ? '#7c3aed' : '#ede9fe', backgroundColor: practiceSelection === value ? '#f3e8ff' : '#faf5ff' }}><Text className="text-xl font-bold text-violet-800">{value}</Text></TouchableOpacity>)}</View>
                 {practiceSelection != null ? <View className={`rounded-2xl p-3 ${practiceSelection === COLOR_VISION_PRACTICE.answer ? 'bg-emerald-50' : 'bg-amber-50'}`}><Text className={`text-center font-bold ${practiceSelection === COLOR_VISION_PRACTICE.answer ? 'text-emerald-800' : 'text-amber-900'}`}>{practiceSelection === COLOR_VISION_PRACTICE.answer ? 'Correct — the plate shows 12.' : 'Not quite — the plate shows 12.'}</Text></View> : null}
-                <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history. It is not a diagnosis.</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setSaveConsent((value) => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: saveConsent }} className="mt-4 flex-row items-center"><View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${saveConsent ? 'border-blue-600 bg-blue-600' : 'border-slate-400 bg-white'}`}>{saveConsent ? <Text className="text-xs font-bold text-white">✓</Text> : null}</View><Text className="flex-1 text-xs leading-4 text-slate-600">I agree to save this result in Wellness history.{Platform.OS !== 'ios' ? ' It is not a diagnosis.' : ''}</Text></TouchableOpacity>
+                <WellnessConsentSources testId="COLOR_VISION" />
                 <TouchableOpacity disabled={practiceSelection == null || !saveConsent} onPress={startTest} className={`mt-4 rounded-full py-4 ${practiceSelection != null && saveConsent ? 'bg-blue-600' : 'bg-slate-300'}`}><Text className="text-center font-bold text-white">{practiceSelection == null ? 'Choose an answer' : 'Start 6-question test'}</Text></TouchableOpacity>
             </View> : null}
 
