@@ -132,6 +132,7 @@ export default function PatientAppointmentsScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<RouteProp<PatientTabParamList, 'PatientAppointments'>>();
     const listRef = useRef<any>(null);
+    const returnHomeOnDoctorSearchCloseRef = useRef(false);
     const [loading, setLoading] = useState(true);
     const [cancelling, setCancelling] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -320,11 +321,12 @@ export default function PatientAppointmentsScreen() {
         handleOpenCreateModal();
         const specialization = String(route.params?.prefillSpecialization || '').trim();
         if (specialization || route.params?.openDoctorSearch) {
+            returnHomeOnDoctorSearchCloseRef.current = Boolean(route.params?.returnHomeOnDoctorSearchClose);
             setSearchQuery(specialization);
             setShowDoctorSearch(true);
         }
-        navigation.setParams?.({ openCreate: undefined, prefillSpecialization: undefined, openDoctorSearch: undefined });
-    }, [navigation, patientName, route.params?.openCreate, route.params?.openDoctorSearch, route.params?.prefillSpecialization]);
+        navigation.setParams?.({ openCreate: undefined, prefillSpecialization: undefined, openDoctorSearch: undefined, returnHomeOnDoctorSearchClose: undefined });
+    }, [navigation, patientName, route.params?.openCreate, route.params?.openDoctorSearch, route.params?.prefillSpecialization, route.params?.returnHomeOnDoctorSearchClose]);
 
     useEffect(() => {
         const openRescheduleAppointmentId = route.params?.openRescheduleAppointmentId;
@@ -525,8 +527,14 @@ export default function PatientAppointmentsScreen() {
         setAvailableDates(new Set());
     };
 
-    const closeDoctorSearch = () => {
+    const closeDoctorSearch = (doctorSelected = false) => {
         setShowDoctorSearch(false);
+        const shouldReturnHome = returnHomeOnDoctorSearchCloseRef.current && !doctorSelected;
+        returnHomeOnDoctorSearchCloseRef.current = false;
+        if (shouldReturnHome) {
+            handleCloseModal();
+            navigation.navigate('PatientHome');
+        }
     };
 
     const closeClinicSelect = () => {
@@ -849,7 +857,7 @@ export default function PatientAppointmentsScreen() {
                         <View className="bg-white rounded-t-3xl p-6 h-[80%]" style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
                             <View className="flex-row items-center justify-between mb-4">
                                 <Text className="text-xl font-bold text-gray-800">Select Doctor</Text>
-                                <TouchableOpacity onPress={closeDoctorSearch} className="bg-gray-100 p-2 rounded-full"><X size={20} color="#4b5563" /></TouchableOpacity>
+                                <TouchableOpacity onPress={() => closeDoctorSearch()} className="bg-gray-100 p-2 rounded-full"><X size={20} color="#4b5563" /></TouchableOpacity>
                             </View>
                             <View className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 flex-row items-center mb-4">
                                 <Search size={18} color="#9ca3af" />
@@ -858,7 +866,7 @@ export default function PatientAppointmentsScreen() {
                             </View>
                             <ScrollView className="mt-2 text-gray-800" keyboardShouldPersistTaps="handled">
                                 {filteredDoctors.length === 0 ? <View className="py-8 items-center"><Text className="text-gray-500 text-center">No doctors found matching "{searchQuery}"</Text></View> : filteredDoctors.map((item) => (
-                                    <TouchableOpacity key={item.doctor_id} onPress={() => { setForm((p) => ({ ...p, doctor_id: String(item.doctor_id), clinic_id: '', date: '', time: '' })); closeDoctorSearch(); }} className="py-4 border-b border-gray-100 flex-row items-center">
+                                    <TouchableOpacity key={item.doctor_id} onPress={() => { setForm((p) => ({ ...p, doctor_id: String(item.doctor_id), clinic_id: '', date: '', time: '' })); closeDoctorSearch(true); }} className="py-4 border-b border-gray-100 flex-row items-center">
                                         <View className="bg-blue-50 w-10 h-10 rounded-full items-center justify-center mr-3 overflow-hidden">{item.profile_pic_url ? <Image source={{ uri: item.profile_pic_url }} className="w-10 h-10" resizeMode="cover" /> : <User size={18} color="#1d4ed8" />}</View>
                                         <View className="flex-1"><Text className="text-gray-800 font-semibold text-base">{formatDoctorName(item.doctor_name)}</Text><View className="mt-1 self-start bg-emerald-100 rounded-full px-2 py-0.5"><Text className="text-[10px] text-emerald-700 font-semibold">{item.specialization || 'General'}</Text></View></View>
                                     </TouchableOpacity>
@@ -1126,7 +1134,7 @@ export default function PatientAppointmentsScreen() {
             </Modal>
 
             {/* Doctor Search Modal */}
-            <Modal visible={Platform.OS !== 'ios' && showDoctorSearch} transparent animationType="slide" onRequestClose={closeDoctorSearch}>
+            <Modal visible={Platform.OS !== 'ios' && showDoctorSearch} transparent animationType="slide" onRequestClose={() => closeDoctorSearch()}>
                 <View className="flex-1 justify-end bg-black/50">
                     <View
                         className="bg-white rounded-t-3xl p-6 h-[80%]"
@@ -1134,7 +1142,7 @@ export default function PatientAppointmentsScreen() {
                     >
                         <View className="flex-row items-center justify-between mb-4">
                             <Text className="text-xl font-bold text-gray-800">Select Doctor</Text>
-                            <TouchableOpacity onPress={closeDoctorSearch} className="bg-gray-100 p-2 rounded-full">
+                            <TouchableOpacity onPress={() => closeDoctorSearch()} className="bg-gray-100 p-2 rounded-full">
                                 <X size={20} color="#4b5563" />
                             </TouchableOpacity>
                         </View>
@@ -1166,7 +1174,7 @@ export default function PatientAppointmentsScreen() {
                                         key={item.doctor_id}
                                         onPress={() => {
                                             setForm((p) => ({ ...p, doctor_id: String(item.doctor_id), clinic_id: '', date: '', time: '' }));
-                                            closeDoctorSearch();
+                                            closeDoctorSearch(true);
                                         }}
                                         className="py-4 border-b border-gray-100 flex-row items-center"
                                     >

@@ -1287,6 +1287,7 @@ export default function PatientHomeScreen() {
                                                         params: {
                                                             openCreate: true,
                                                             openDoctorSearch: true,
+                                                            returnHomeOnDoctorSearchClose: true,
                                                             prefillSpecialization: tile.search,
                                                         },
                                                     })}

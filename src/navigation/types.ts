@@ -24,6 +24,7 @@ export type PatientTabParamList = {
     openCreate?: boolean;
     prefillSpecialization?: string;
     openDoctorSearch?: boolean;
+    returnHomeOnDoctorSearchClose?: boolean;
     focusAppointmentId?: number;
     autoOpenMenu?: boolean;
     openRescheduleAppointmentId?: number;
