@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 import { ArrowLeft, Clock3, RotateCcw, Sparkles, Trophy } from 'lucide-react-native';
 import type { WellnessGame } from '../lib/wellnessContent';
@@ -8,6 +8,14 @@ import { WORD_BANK } from '../lib/wellnessContent';
 type Props = { game: WellnessGame; contentId: string; onBack: () => void; onComplete: () => void };
 const shapes = ['circle', 'triangle', 'square', 'star', 'moon', 'diamond'];
 const colors = ['#ec4899', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2'];
+const GAME_TIME_LIMIT_MS: Record<WellnessGame['kind'], number> = {
+    memory: 2 * 60 * 1000,
+    logic: 3 * 60 * 1000,
+    sudoku: 5 * 60 * 1000,
+    word: 3 * 60 * 1000,
+    pattern: 2 * 60 * 1000,
+    reaction: 1 * 60 * 1000,
+};
 const previousMemoryLayouts = new Map<string, string[]>();
 const previousLogicPuzzles = new Map<string, string>();
 const previousSudokuPuzzles = new Map<string, string>();
@@ -33,6 +41,14 @@ const shuffleRandom = <T,>(items: T[]): T[] => {
         [result[index], result[swap]] = [result[swap], result[index]];
     }
     return result;
+};
+const formatElapsed = (milliseconds: number) => {
+    const totalSeconds = Math.max(1, Math.ceil(milliseconds / 1000));
+    return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+};
+const formatCountdown = (milliseconds: number) => {
+    const totalSeconds = Math.ceil(milliseconds / 1000);
+    return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
 };
 function createMemoryDeck(gameId: string) {
     const cards = shapes.map((value, pair) => [
@@ -150,11 +166,38 @@ function createPatternPuzzle(gameId: string) {
 
 export default function WellnessGameScreen({ game, contentId, onBack, onComplete }: Props) {
     const seed = seedFrom(contentId);
+    const timeLimitMs = GAME_TIME_LIMIT_MS[game.kind];
     const [round, setRound] = useState(0);
     const [done, setDone] = useState(false);
+    const [timedOut, setTimedOut] = useState(false);
+    const [elapsedMs, setElapsedMs] = useState(0);
     const [notice, setNotice] = useState('');
     const completeOnce = useRef(false);
-    const finish = () => { if (!completeOnce.current) { completeOnce.current = true; setDone(true); onComplete(); } };
+    const lastTimerTickAt = useRef(Date.now());
+    const elapsedMsRef = useRef(0);
+    // This screen is mounted for an active game, so begin counting immediately.
+    // AppState changes pause it only after the app explicitly leaves foreground.
+    const appIsActive = useRef(true);
+    const timerStopped = useRef(false);
+    const readElapsedMs = () => elapsedMsRef.current + (appIsActive.current && !timerStopped.current ? Math.max(0, Date.now() - lastTimerTickAt.current) : 0);
+    const expire = () => {
+        if (timerStopped.current || completeOnce.current) return;
+        elapsedMsRef.current = timeLimitMs;
+        timerStopped.current = true;
+        setElapsedMs(timeLimitMs);
+        setTimedOut(true);
+    };
+    const finish = () => {
+        if (completeOnce.current || timerStopped.current) return;
+        const finalElapsedMs = readElapsedMs();
+        if (finalElapsedMs >= timeLimitMs) { expire(); return; }
+        completeOnce.current = true;
+        elapsedMsRef.current = finalElapsedMs;
+        timerStopped.current = true;
+        setElapsedMs(finalElapsedMs);
+        setDone(true);
+        onComplete();
+    };
     const onAnswer = (correct: boolean) => {
         if (correct) finish(); else setNotice('Not quite. Try another answer.');
     };
@@ -201,9 +244,54 @@ export default function WellnessGameScreen({ game, contentId, onBack, onComplete
     const [selectedCell, setSelectedCell] = useState<[number, number] | null>(null);
     const [wordChosen, setWordChosen] = useState<number[]>([]);
     const [reactionState, setReactionState] = useState<'wait' | 'ready' | 'false'>('wait');
+    const reactionStateRef = useRef(reactionState);
+    const reactionWaitPaused = useRef(false);
     const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const readyAt = useRef(0);
     const [reactionMs, setReactionMs] = useState<number | null>(null);
+    useEffect(() => { reactionStateRef.current = reactionState; }, [reactionState]);
+    useEffect(() => {
+        const updateElapsed = () => {
+            if (appIsActive.current && !timerStopped.current) {
+                const now = Date.now();
+                elapsedMsRef.current += Math.max(0, now - lastTimerTickAt.current);
+                lastTimerTickAt.current = now;
+            }
+            const currentElapsedMs = elapsedMsRef.current;
+            if (currentElapsedMs >= timeLimitMs) expire();
+            else setElapsedMs(currentElapsedMs);
+        };
+        const interval = setInterval(updateElapsed, 100);
+        const subscription = AppState.addEventListener('change', (nextState) => {
+            // iOS can report a brief `inactive` transition while the app is
+            // still foregrounded; only pause once it actually backgrounds.
+            const nextIsActive = nextState !== 'background';
+            if (appIsActive.current && !nextIsActive && !timerStopped.current) {
+                const now = Date.now();
+                elapsedMsRef.current += Math.max(0, now - lastTimerTickAt.current);
+                lastTimerTickAt.current = now;
+                if (elapsedMsRef.current >= timeLimitMs) expire();
+                else setElapsedMs(elapsedMsRef.current);
+                if (game.kind === 'reaction' && reactionStateRef.current === 'wait') {
+                    if (reactionTimer.current) clearTimeout(reactionTimer.current);
+                    reactionTimer.current = null;
+                    reactionWaitPaused.current = true;
+                } else if (game.kind === 'reaction' && reactionStateRef.current === 'ready') {
+                    // Don't count time spent in the background as a reaction.
+                    setReactionState('wait');
+                    reactionWaitPaused.current = true;
+                }
+            } else if (!appIsActive.current && nextIsActive && !timerStopped.current) {
+                lastTimerTickAt.current = Date.now();
+                if (reactionWaitPaused.current && !timerStopped.current) {
+                    reactionWaitPaused.current = false;
+                    startReaction();
+                }
+            }
+            appIsActive.current = nextIsActive;
+        });
+        return () => { clearInterval(interval); subscription.remove(); };
+    }, []);
     const startReaction = () => {
         if (reactionTimer.current) clearTimeout(reactionTimer.current);
         setReactionState('wait'); setReactionMs(null);
@@ -211,7 +299,12 @@ export default function WellnessGameScreen({ game, contentId, onBack, onComplete
         reactionTimer.current = setTimeout(() => { readyAt.current = Date.now(); setReactionState('ready'); }, waitMs);
     };
     const reset = () => {
-        completeOnce.current = false; setDone(false); setNotice(''); setFlipped([]); setMatched([]);
+        completeOnce.current = false; setDone(false); setTimedOut(false); setNotice(''); setFlipped([]); setMatched([]);
+        elapsedMsRef.current = 0;
+        timerStopped.current = false;
+        appIsActive.current = true;
+        lastTimerTickAt.current = Date.now();
+        setElapsedMs(0);
         setWordChosen([]); setSelectedCell(null);
         if (game.kind === 'sudoku' && puzzle) setSudokuValues((puzzle as number[][]).map((row) => [...row]));
         setReactionState('wait'); setReactionMs(null); setRound((value) => value + 1);
@@ -231,11 +324,15 @@ export default function WellnessGameScreen({ game, contentId, onBack, onComplete
             <View className="rounded-b-[28px] bg-blue-700 px-5 pb-5 pt-3">
                 <TouchableOpacity onPress={onBack} className="mb-3 flex-row items-center"><ArrowLeft size={20} color="white" /><Text className="ml-2 text-white">Brain Games</Text></TouchableOpacity>
                 <Text className="text-2xl font-bold text-white">{game.title}</Text>
-                <View className="mt-2 flex-row items-center self-start rounded-full bg-white/15 px-3 py-1.5"><Clock3 size={19} color="white" strokeWidth={2.5} /><Text className="ml-2 text-sm font-semibold text-white">{game.duration}</Text></View>
+                <View className="mt-2 flex-row items-center self-start rounded-full bg-white/15 px-3 py-1.5"><Clock3 size={19} color="white" strokeWidth={2.5} /><Text className="ml-2 text-sm font-semibold text-white">{done ? 'Completed in' : timedOut ? 'Time limit' : 'Time left'} {done ? formatElapsed(elapsedMs) : formatCountdown(Math.max(0, timeLimitMs - elapsedMs))}</Text></View>
             </View>
             <View className="flex-1 px-4 pt-4">
-                {done ? <View className="flex-1 items-center justify-center rounded-3xl bg-white p-6 shadow-sm">
-                    <Trophy size={58} color="#f59e0b" /><Text className="mt-4 text-2xl font-bold text-slate-900">Great job!</Text><Text className="mt-2 text-center text-slate-600">You finished {game.title}. Nice work!</Text>
+                {timedOut ? <View className="flex-1 items-center justify-center rounded-3xl bg-white p-6 shadow-sm">
+                    <Clock3 size={58} color="#e11d48" /><Text className="mt-4 text-2xl font-bold text-slate-900">Time’s up</Text><Text className="mt-2 text-center text-slate-600">The {game.duration} time limit ended. You can try a fresh round.</Text>
+                    <TouchableOpacity onPress={reset} className="mt-7 w-full rounded-full bg-blue-600 py-4"><Text className="text-center font-bold text-white">Try Again</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={onBack} className="mt-3 w-full rounded-full border border-blue-200 bg-blue-50 py-4"><Text className="text-center font-semibold text-blue-700">Back to Games</Text></TouchableOpacity>
+                </View> : done ? <View className="flex-1 items-center justify-center rounded-3xl bg-white p-6 shadow-sm">
+                    <Trophy size={58} color="#f59e0b" /><Text className="mt-4 text-2xl font-bold text-slate-900">Great job!</Text><Text className="mt-2 text-center text-slate-600">You finished {game.title}. Nice work!</Text><Text className="mt-3 font-semibold text-blue-700">Completed in {formatElapsed(elapsedMs)}</Text>
                     {game.kind === 'reaction' && reactionMs != null ? <Text className="mt-3 text-slate-500">Reaction: {reactionMs} ms</Text> : null}
                     <TouchableOpacity onPress={reset} className="mt-7 w-full rounded-full bg-blue-600 py-4"><Text className="text-center font-bold text-white">Play Again</Text></TouchableOpacity>
                     <TouchableOpacity onPress={onBack} className="mt-3 w-full rounded-full border border-blue-200 bg-blue-50 py-4"><Text className="text-center font-semibold text-blue-700">Back to Games</Text></TouchableOpacity>
@@ -246,7 +343,14 @@ export default function WellnessGameScreen({ game, contentId, onBack, onComplete
                         <View className="mt-3 flex-row flex-wrap justify-between">
                             {(puzzle as Array<{ id: string; pair: number; value: string }>).map((card) => {
                                 const shown = flipped.includes(card.id) || matched.includes(card.pair);
-                                return <TouchableOpacity key={card.id} accessibilityLabel={shown ? `Matching shape ${card.pair + 1}` : 'Hidden matching card'} onPress={() => { if (shown || flipped.length === 2) return; setFlipped((list) => [...list, card.id]); }} className="mb-2 h-[74px] w-[31.5%] items-center justify-center rounded-2xl" style={{ backgroundColor: shown ? '#fff0f7' : '#dbeafe' }}>{shown ? <WellnessShape shape={card.value} color={colors[card.pair]} /> : <Text className="text-3xl text-blue-500">✦</Text>}</TouchableOpacity>;
+                                return <TouchableOpacity key={card.id} accessibilityLabel={shown ? `Matching shape ${card.pair + 1}` : 'Hidden matching card'} onPress={() => {
+                                    if (shown || flipped.length === 2) return;
+                                    if (flipped.length === 1 && matched.length === 5) {
+                                        const firstCard = (puzzle as Array<{ id: string; pair: number; value: string }>).find((item) => item.id === flipped[0]);
+                                        if (firstCard?.pair === card.pair) finish();
+                                    }
+                                    setFlipped((list) => [...list, card.id]);
+                                }} className="mb-2 h-[74px] w-[31.5%] items-center justify-center rounded-2xl" style={{ backgroundColor: shown ? '#fff0f7' : '#dbeafe' }}>{shown ? <WellnessShape shape={card.value} color={colors[card.pair]} /> : <Text className="text-3xl text-blue-500">✦</Text>}</TouchableOpacity>;
                             })}
                         </View>
                     </> : null}
