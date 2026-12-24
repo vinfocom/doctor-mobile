@@ -15,6 +15,7 @@ const GAME_TIME_LIMIT_MS: Record<WellnessGame['kind'], number> = {
     word: 3 * 60 * 1000,
     pattern: 2 * 60 * 1000,
     reaction: 1 * 60 * 1000,
+    'odd-spin': 15 * 60 * 1000,
 };
 const previousMemoryLayouts = new Map<string, string[]>();
 const previousLogicPuzzles = new Map<string, string>();

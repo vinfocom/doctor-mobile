@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dapto",
     "slug": "Dapto",
-    "version": "5.1.0",
+    "version": "5.2.2",
     "orientation": "portrait",
     "icon": "./assets/daptao.png",
     "userInterfaceStyle": "light",
@@ -19,7 +19,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.vinfocom.dapto",
       "icon": "./assets/dapto-ios-icon.png",
-      "buildNumber": "4",
+      "buildNumber": "52200",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Dapto uses the camera when you choose to take a prescription, clinic, or profile photo.",
@@ -47,7 +47,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.vinfocom.dapto",
-      "versionCode": 51000
+      "versionCode": 52200
     },
     "web": {
       "favicon": "./assets/favicon.png",

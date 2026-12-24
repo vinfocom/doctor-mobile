@@ -6,12 +6,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useIsFocused } from '@react-navigation/native';
-import { Accessibility, Activity, Apple, ArrowLeft, Brain, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CloudRain, Droplets, Ear, Eye, Flame, Flower2, Grid3x3, Heart, HeartPulse, Info, Lightbulb, Minus, Moon, Music2, PersonStanding, Plus, RotateCcw, Shapes, ShieldPlus, Sparkles, Type, Volume2, VolumeX, Waves, Wind, X, Zap } from 'lucide-react-native';
+import { Accessibility, Activity, Apple, ArrowLeft, Brain, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CloudRain, Droplets, Ear, Eye, Flame, Flower2, Grid3x3, Heart, HeartPulse, Info, Lightbulb, Minus, Moon, Music2, Orbit, PersonStanding, Plus, RotateCcw, Shapes, ShieldPlus, Sparkles, Type, Volume2, VolumeX, Waves, Wind, X, Zap } from 'lucide-react-native';
 import type { PatientTabParamList } from '../navigation/types';
 import { listRecentWellnessExposures, listWellnessProgress, listWellnessTests, saveWellnessCompletion, saveWellnessExposure, saveWellnessTestResult, type WellnessCompletion, type WellnessTestResult } from '../api/wellness';
 import { QUIZ_CATEGORIES, WELLNESS_GAMES, WELLNESS_QUIZ_QUESTIONS, WELLNESS_TESTS, type WellnessGame, type WellnessQuestion } from '../lib/wellnessContent';
 import { COLOR_VISION_PLATE_BY_ID } from '../lib/colorVisionContent';
 import WellnessGameScreen from './WellnessGameScreen';
+import SpotTheOddSpinScreen from './SpotTheOddSpinScreen';
 import WellnessCheckScreen, { type CheckResult } from './WellnessCheckScreen';
 
 type Page = 'home' | 'games' | 'tests' | 'relax' | 'quizzes' | 'history' | 'progress';
@@ -103,6 +104,11 @@ export default function PatientWellnessScreen({ navigation }: Props) {
         ? <StatusBar barStyle={relaxActivity === 'sounds' ? 'dark-content' : 'light-content'} />
         : null;
     const [isScreenFocused, setIsScreenFocused] = useState(() => navigation.isFocused());
+
+    useEffect(() => {
+        navigation.setOptions({ tabBarStyle: game ? { display: 'none' } : { backgroundColor: '#ffffff' } });
+        return () => navigation.setOptions({ tabBarStyle: { backgroundColor: '#ffffff' } });
+    }, [game, navigation]);
 
     const load = useCallback(async () => {
         setError('');
@@ -254,6 +260,7 @@ export default function PatientWellnessScreen({ navigation }: Props) {
         }
     };
 
+    if (game?.kind === 'odd-spin') return <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'bottom']}><StatusBar barStyle="light-content" /><SpotTheOddSpinScreen key={gameContentId} isScreenFocused={isScreenFocused} onBack={() => { setGame(null); setPage('games'); }} onComplete={() => void completeActivity('GAME', game.id)} /></SafeAreaView>;
     if (game) return <SafeAreaView className={`flex-1 ${Platform.OS === 'ios' ? 'bg-blue-700' : 'bg-slate-50'}`} style={{ backgroundColor: Platform.OS === 'ios' ? '#1d4ed8' : '#f8fafc' }} edges={['top']}>{iosStatusBar}<WellnessGameScreen key={`${game.id}-${gameContentId}`} game={game} contentId={gameContentId} onBack={() => { setGame(null); setPage('games'); }} onComplete={() => void completeActivity('GAME', game.id)} /></SafeAreaView>;
     if (testId) return <SafeAreaView className={`flex-1 ${Platform.OS === 'ios' ? 'bg-blue-700' : 'bg-slate-50'}`} style={{ backgroundColor: Platform.OS === 'ios' ? '#1d4ed8' : '#f8fafc' }} edges={['top']}>{iosStatusBar}<WellnessCheckScreen testId={testId} onBack={() => { setTestId(null); setPage('tests'); }} onComplete={onCheckComplete} recentColorVisionPlateIds={colorVisionExposureIds} onColorVisionPlateShown={(id) => { setColorVisionExposureIds((old) => old.includes(id) ? old : [...old, id]); void saveWellnessExposure('COLOR_VISION', id).catch(() => undefined); }} /></SafeAreaView>;
     if (quizQuestions.length) return <SafeAreaView className={`flex-1 ${Platform.OS === 'ios' ? 'bg-blue-700' : 'bg-slate-50'}`} style={{ backgroundColor: Platform.OS === 'ios' ? '#1d4ed8' : '#f8fafc' }} edges={['top']}>{iosStatusBar}<QuizSession category={quizCategory} questions={quizQuestions} onExposure={(id) => { setQuizExposureIds((old) => [...old, id]); void saveWellnessExposure('QUIZ', id).catch(() => undefined); }} onBack={() => setQuizQuestions([])} onFinish={() => { void completeActivity('QUIZ', `quiz-${quizCategory.toLowerCase().replace(/\s+/g, '-')}`); }} /></SafeAreaView>;
@@ -299,7 +306,7 @@ export default function PatientWellnessScreen({ navigation }: Props) {
 
                 {page === 'games' ? <>
                     <View className="mx-4 mt-4 flex-row flex-wrap">{['All', 'Memory', 'Logic', 'Words', 'Focus'].map((label) => <TouchableOpacity key={label} onPress={() => setGameFilter(label)} className="mb-2 mr-2 rounded-full px-4 py-2" style={{ backgroundColor: gameFilter === label ? '#2563eb' : 'white' }}><Text className="text-sm font-semibold" style={{ color: gameFilter === label ? 'white' : '#475569' }}>{label}</Text></TouchableOpacity>)}</View>
-                    {WELLNESS_GAMES.filter((item) => gameFilter === 'All' || (gameFilter === 'Memory' && item.kind === 'memory') || (gameFilter === 'Logic' && ['logic', 'sudoku', 'pattern'].includes(item.kind)) || (gameFilter === 'Words' && item.kind === 'word') || (gameFilter === 'Focus' && item.kind === 'reaction')).map((item, index) => <GameListCard key={item.id} game={item} index={index} onPress={() => enterGame(item)} />)}
+                    {WELLNESS_GAMES.filter((item) => gameFilter === 'All' || (gameFilter === 'Memory' && item.kind === 'memory') || (gameFilter === 'Logic' && ['logic', 'sudoku', 'pattern'].includes(item.kind)) || (gameFilter === 'Words' && item.kind === 'word') || (gameFilter === 'Focus' && ['reaction', 'odd-spin'].includes(item.kind))).map((item, index) => <GameListCard key={item.id} game={item} index={index} onPress={() => enterGame(item)} />)}
                 </> : null}
 
                 {page === 'tests' ? <>
@@ -348,7 +355,7 @@ function SectionTitle({ title, action, onPress }: { title: string; action: strin
 function ProgressMetric({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) { return <View className="flex-1 flex-row items-center justify-center">{icon}<View className="ml-2"><Text className="text-xl font-bold text-slate-900">{value}</Text><Text className="text-xs text-slate-600">{label}</Text></View></View>; }
 
 function GameListCard({ game, index, onPress }: { game: WellnessGame; index: number; onPress: () => void }) {
-    const GameIcon = game.kind === 'memory' ? Brain : game.kind === 'logic' ? Lightbulb : game.kind === 'sudoku' ? Grid3x3 : game.kind === 'word' ? Type : game.kind === 'pattern' ? Shapes : Zap;
+    const GameIcon = game.kind === 'memory' ? Brain : game.kind === 'logic' ? Lightbulb : game.kind === 'sudoku' ? Grid3x3 : game.kind === 'word' ? Type : game.kind === 'pattern' ? Shapes : game.kind === 'odd-spin' ? Orbit : Zap;
     return <Entrance delay={Math.min(index, 5) * 35}><TouchableOpacity onPress={onPress} activeOpacity={0.76} className="mx-4 mt-3 flex-row items-center rounded-3xl border border-white p-4 shadow-sm" style={{ backgroundColor: gamePalette[index % gamePalette.length] }}><View className="mr-4 h-[68px] w-[68px] items-center justify-center rounded-[22px] bg-white/90"><GameIcon size={34} color={gamePalette[index % gamePalette.length] === '#fce7f3' ? '#db2777' : gamePalette[index % gamePalette.length] === '#dcfce7' ? '#059669' : '#2563eb'} /></View><View className="flex-1"><Text className="text-lg font-bold text-slate-900">{game.title}</Text><Text className="mt-1 text-sm text-slate-600">{game.description}</Text><View className="mt-2 flex-row items-center self-start rounded-full bg-white/90 px-3 py-1.5"><Clock3 size={18} color="#1e3a8a" strokeWidth={2.5} /><Text className="ml-1.5 text-sm font-semibold text-blue-950">{game.duration}</Text></View></View><ChevronRight size={21} color="#1e3a8a" /></TouchableOpacity></Entrance>;
 }
 

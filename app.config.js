@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const FIXED_ANDROID_VERSION_CODE = 51000;
+const FIXED_ANDROID_VERSION_CODE = 52200;
 
 const parseVersionCode = (version) => {
   const semverMatch = version.match(/(\d+)\.(\d+)\.(\d+)/);

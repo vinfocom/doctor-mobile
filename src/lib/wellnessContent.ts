@@ -1,4 +1,4 @@
-export type WellnessGame = { id: string; title: string; description: string; duration: string; kind: 'memory' | 'logic' | 'sudoku' | 'word' | 'pattern' | 'reaction'; };
+export type WellnessGame = { id: string; title: string; description: string; duration: string; kind: 'memory' | 'logic' | 'sudoku' | 'word' | 'pattern' | 'reaction' | 'odd-spin'; };
 
 export const WELLNESS_GAMES: WellnessGame[] = [
     { id: 'memory-match', title: 'Memory Match', description: 'Find all matching pairs.', duration: '2 min', kind: 'memory' },
@@ -7,6 +7,7 @@ export const WELLNESS_GAMES: WellnessGame[] = [
     { id: 'word-hunt', title: 'Word Hunt', description: 'Put the scrambled letters in order.', duration: '3 min', kind: 'word' },
     { id: 'pattern-recognition', title: 'Pattern Recognition', description: 'Choose the shape that comes next.', duration: '2 min', kind: 'pattern' },
     { id: 'reaction-time', title: 'Reaction Time', description: 'Tap when the color changes.', duration: '1 min', kind: 'reaction' },
+    { id: 'spot-the-odd-spin', title: 'Spot the Odd Spin', description: 'Find the one circle rotating anticlockwise.', duration: 'At your pace', kind: 'odd-spin' },
 ];
 
 export type WellnessQuestion = { id: string; category: string; prompt: string; options: string[]; answer: number; explanation: string };
